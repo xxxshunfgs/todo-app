@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#4a90d9">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>待办事项</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: #f0f2f5;
+    display: flex;
+    justify-content: center;
+    padding-top: 60px;
+    min-height: 100vh;
+  }
+  .container {
+    width: 500px;
+    max-width: 95%;
+  }
+  h1 {
+    text-align: center;
+    color: #333;
+    margin-bottom: 24px;
+    font-size: 28px;
+  }
+  .input-box {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+  .input-box input {
+    flex: 1;
+    padding: 10px 14px;
+    border: 2px solid #e0e0e0;
+    border-radius: 8px;
+    font-size: 15px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .input-box input:focus {
+    border-color: #4a90d9;
+  }
+  .input-box button {
+    padding: 10px 20px;
+    background: #4a90d9;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    font-size: 15px;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .input-box button:hover {
+    background: #357abd;
+  }
+  .filters {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .filters button {
+    flex: 1;
+    padding: 6px 0;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    background: #fff;
+    cursor: pointer;
+    font-size: 13px;
+    transition: all 0.15s;
+  }
+  .filters button.active {
+    background: #4a90d9;
+    color: #fff;
+    border-color: #4a90d9;
+  }
+  .todo-list {
+    list-style: none;
+    background: #fff;
+    border-radius: 10px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+    overflow: hidden;
+  }
+  .todo-list li {
+    display: flex;
+    align-items: center;
+    padding: 12px 14px;
+    border-bottom: 1px solid #f0f0f0;
+    gap: 10px;
+    transition: background 0.15s;
+  }
+  .todo-list li:hover {
+    background: #fafbfc;
+  }
+  .todo-list li:last-child {
+    border-bottom: none;
+  }
+  .todo-list li.completed .task-text {
+    text-decoration: line-through;
+    color: #aaa;
+  }
+  .todo-list input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    cursor: pointer;
+    accent-color: #4a90d9;
+    flex-shrink: 0;
+  }
+  .task-text {
+    flex: 1;
+    font-size: 15px;
+    color: #333;
+    word-break: break-all;
+  }
+  .del-btn {
+    background: none;
+    border: none;
+    color: #ccc;
+    font-size: 18px;
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: 4px;
+    transition: all 0.15s;
+    flex-shrink: 0;
+  }
+  .del-btn:hover {
+    color: #e55;
+    background: #fee;
+  }
+  .footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 14px;
+    font-size: 13px;
+    color: #888;
+  }
+  .footer button {
+    background: none;
+    border: none;
+    color: #888;
+    cursor: pointer;
+    font-size: 13px;
+  }
+  .footer button:hover {
+    color: #e55;
+  }
+  .empty {
+    text-align: center;
+    padding: 40px 0;
+    color: #bbb;
+    font-size: 14px;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h1>待办事项</h1>
+
+  <div class="input-box">
+    <input type="text" id="taskInput" placeholder="输入新任务，按回车添加" maxlength="200">
+    <button id="addBtn">添加</button>
+  </div>
+
+  <div class="filters">
+    <button class="active" data-filter="all">全部</button>
+    <button data-filter="active">未完成</button>
+    <button data-filter="completed">已完成</button>
+  </div>
+
+  <ul class="todo-list" id="todoList"></ul>
+
+  <div class="footer">
+    <span id="counter"></span>
+    <button id="clearCompleted">清除已完成</button>
+  </div>
+</div>
+
+<script>
+  const input = document.getElementById('taskInput');
+  const addBtn = document.getElementById('addBtn');
+  const todoList = document.getElementById('todoList');
+  const counter = document.getElementById('counter');
+  const clearBtn = document.getElementById('clearCompleted');
+  const filterBtns = document.querySelectorAll('.filters button');
+
+  let tasks = JSON.parse(localStorage.getItem('todos') || '[]');
+  let filter = 'all';
+
+  function save() {
+    localStorage.setItem('todos', JSON.stringify(tasks));
+  }
+
+  function addTask(text) {
+    tasks.push({ id: Date.now(), text: text.trim(), done: false });
+    save();
+    render();
+  }
+
+  function toggleTask(id) {
+    const task = tasks.find(t => t.id === id);
+    if (task) { task.done = !task.done; save(); render(); }
+  }
+
+  function deleteTask(id) {
+    tasks = tasks.filter(t => t.id !== id);
+    save();
+    render();
+  }
+
+  function clearCompleted() {
+    tasks = tasks.filter(t => !t.done);
+    save();
+    render();
+  }
+
+  function setFilter(f) {
+    filter = f;
+    filterBtns.forEach(b => b.classList.toggle('active', b.dataset.filter === f));
+    render();
+  }
+
+  function render() {
+    let filtered = tasks;
+    if (filter === 'active') filtered = tasks.filter(t => !t.done);
+    if (filter === 'completed') filtered = tasks.filter(t => t.done);
+
+    if (filtered.length === 0) {
+      todoList.innerHTML = '<li class="empty">暂无任务</li>';
+    } else {
+      todoList.innerHTML = filtered.map(t => `
+        <li class="${t.done ? 'completed' : ''}">
+          <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTask(${t.id})">
+          <span class="task-text">${escapeHtml(t.text)}</span>
+          <button class="del-btn" onclick="deleteTask(${t.id})">×</button>
+        </li>
+      `).join('');
+    }
+
+    const activeCount = tasks.filter(t => !t.done).length;
+    counter.textContent = activeCount + ' 项未完成';
+  }
+
+  function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  addBtn.addEventListener('click', () => {
+    const text = input.value.trim();
+    if (text) { addTask(text); input.value = ''; input.focus(); }
+  });
+
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      const text = input.value.trim();
+      if (text) { addTask(text); input.value = ''; }
+    }
+  });
+
+  filterBtns.forEach(b => {
+    b.addEventListener('click', () => setFilter(b.dataset.filter));
+  });
+
+  clearBtn.addEventListener('click', clearCompleted);
+
+  render();
+</script>
+
+<script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js');
+  }
+</script>
+</body>
+</html>
